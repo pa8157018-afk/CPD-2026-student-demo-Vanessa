@@ -11,7 +11,7 @@ This is the student starter project for the Creative Product Design course. It i
 3. Use **AI-assisted coding** to give Ella **session memory**, so she can recall earlier messages in the same conversation.
 4. **Extend the Persona creatively** and demonstrate how your design changes its behavior.
 
-Start by confirming the original version works. **Do not add memory before testing the original behavior.**
+Start by confirming the app works before exploring or extending it.
 
 ## Before you begin
 
@@ -98,24 +98,21 @@ These steps publish the **source code** to GitHub; they do not deploy a public w
 
 Before every push, review changed files and confirm that **.env and your API key are not included**.
 
-## 6. Challenge: give Ella session memory
+## 6. How Ella's session memory works
 
-The original app intentionally has **no conversation memory**. The browser displays earlier messages, but the server currently sends **only the newest prompt** to the Agent. Try this before changing any code:
+The web app saves conversation history in the browser's local storage and sends earlier user and Persona turns to the Agent with each new message. The saved conversation survives page refreshes and server restarts on this browser.
 
 > User: I have a dog named Cookie.
 >
-> User: What is my dog's name?
+> User: What is my dog's name? (Ella should remember that the dog's name is Cookie.)
 
-Today, the second request does not automatically contain the first one. Your task is to use **Copilot, Codex, or another AI-assisted coding tool** to design and implement **session memory**: Ella should use previous turns in the **same conversation** when responding.
+Use **Clear saved memory** below the chat to erase the conversation and start over. Memory is limited to this browser profile; it is not shared across browsers or devices. Anyone using the same browser profile can see the saved conversation. Messages are also sent to the configured AI service when Ella replies.
 
-**Minimum acceptance criteria:**
+To verify the behavior:
 
-- Ella correctly answers the two-turn Cookie test in one conversation.
-- Earlier messages are actually provided to the Agent or otherwise carried through an appropriate conversation mechanism; showing old messages only in the browser does not count.
-- Conversations from different users or sessions do not accidentally share one global history.
-- The original web chat still works after your changes.
-
-Start by asking your coding assistant to **inspect `src/index.js` and `public/app.js`, propose an implementation plan, then make changes**. Test the result rather than assuming generated code is correct. Persistent memory across browser sessions is an **optional extension**, not a requirement for the first challenge.
+- Send the two Cookie messages and check Ella's answer.
+- Refresh the page or restart the server, then ask Ella the dog's name again.
+- Select **Clear saved memory** and confirm the old turns are removed.
 
 Commit and push your working result:
 
@@ -165,6 +162,6 @@ Persona identity, interests, and behavior guidelines live in **src/personas/001.
 - **Missing OPENAI_API_KEY:** check that a real **.env** file exists in the project root.
 - **Authentication, quota, or model error:** confirm your API key, billing/credits, and access to the configured model.
 - **Cannot open the page:** make sure `npm start` is still running and check the URL and port shown in the terminal.
-- **Memory seems to work only in the interface:** inspect the requests to `/api/chat` and confirm earlier turns reach the Agent.
+- **Memory seems to work only in the interface:** check browser local storage and confirm `/api/chat` requests include earlier turns in the `history` field.
 
 Do not publish API keys, personal interview data, or material you do not have permission to distribute.

@@ -295,10 +295,32 @@ textarea:disabled {
 
 .composer-hint {
   margin: 0;
-  padding: 0 20px 16px;
   background: #ffffff;
   color: #8a939e;
   font-size: 0.76rem;
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px 16px;
+  background: #ffffff;
+}
+
+.clear-memory-button {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cfd6de;
+  background: #ffffff;
+  color: #56616f;
+  font-size: 0.78rem;
+}
+
+.clear-memory-button:hover:not(:disabled) {
+  background: #f3f5f7;
 }
 
 .sr-only {
@@ -357,6 +379,12 @@ textarea:disabled {
 
   .composer {
     grid-template-columns: 1fr;
+  }
+
+  .chat-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    padding-inline: 14px;
   }
 
   button {

@@ -21,11 +21,16 @@ const personaSummary = document.querySelector("#personaSummary");
 const initialAvatar = document.querySelector("#initialAvatar");
 const initialAuthor = document.querySelector("#initialAuthor");
 const initialMessage = document.querySelector("#initialMessage");
+const clearMemoryButton = document.querySelector("#clearMemoryButton");
+const initialConversationRow = conversation.firstElementChild;
+const memoryStorageKey = "ai-persona-conversation-v1";
 
 // These variables hold data that is loaded after the page starts.
 // "let" is used because their values will change later.
 let persona = null;
 let personaImage = "";
+let conversationHistory = [];
+let memoryWarning = "";
 
 // Move the conversation window to the newest message.
 function scrollToLatest() {
@@ -81,11 +86,37 @@ function setThinking(isThinking) {
   status.classList.toggle("is-thinking", isThinking);
   statusText.textContent = isThinking
     ? `${persona?.name || "Persona"} is thinking...`
-    : "Ready to chat";
+    : memoryWarning || "Ready to chat";
 
   // Disable input while one request is being processed.
   input.disabled = isThinking;
   sendButton.disabled = isThinking;
+  clearMemoryButton.disabled = isThinking || !persona;
+}
+
+// Load conversation turns saved in this browser.
+function loadSavedMemory() {
+  try {
+    const savedMemory = localStorage.getItem(memoryStorageKey);
+    if (!savedMemory) return;
+
+    const history = JSON.parse(savedMemory);
+    if (
+      !Array.isArray(history) ||
+      history.some((turn) =>
+        !turn ||
+        typeof turn.prompt !== "string" ||
+        typeof turn.response !== "string"
+      )
+    ) {
+      throw new Error("Saved conversation has an invalid format.");
+    }
+
+    conversationHistory = history;
+  } catch (error) {
+    console.error("Could not load saved conversation:", error);
+    memoryWarning = "Saved memory couldn't be loaded. Clear it to start fresh.";
+  }
 }
 
 // Load the public Persona profile from our own Express server.
@@ -113,10 +144,17 @@ async function loadPersona() {
   initialAuthor.textContent = persona.name;
   initialMessage.textContent = `Hi, I’m ${persona.name}. Nice to meet you. What would you like to ask me?`;
 
+  loadSavedMemory();
+  for (const turn of conversationHistory) {
+    createMessage({ author: "You", text: turn.prompt, type: "user" });
+    createMessage({ author: persona.name, text: turn.response, type: "persona" });
+  }
+
   input.placeholder = `Ask ${persona.name} something...`;
-  statusText.textContent = "Ready to chat";
+  statusText.textContent = memoryWarning || "Ready to chat";
   input.disabled = false;
   sendButton.disabled = false;
+  clearMemoryButton.disabled = false;
   input.focus();
 }
 
@@ -150,7 +188,7 @@ async function submitPrompt() {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, history: conversationHistory }),
     });
 
     const data = await response.json();
@@ -162,6 +200,15 @@ async function submitPrompt() {
     // Replace the temporary Thinking message with the real Agent response.
     thinkingMessage.bubble.classList.remove("thinking-bubble");
     thinkingMessage.bubble.textContent = data.response;
+
+    conversationHistory.push({ prompt, response: data.response });
+    try {
+      localStorage.setItem(memoryStorageKey, JSON.stringify(conversationHistory));
+      memoryWarning = "";
+    } catch (error) {
+      console.error("Could not save conversation memory:", error);
+      memoryWarning = "Memory could not be saved in this browser.";
+    }
   } catch (error) {
     // Network errors and server errors are both handled here.
     thinkingMessage.bubble.classList.remove("thinking-bubble");
@@ -173,6 +220,25 @@ async function submitPrompt() {
     scrollToLatest();
   }
 }
+
+// Clear the locally saved conversation and restore the greeting.
+clearMemoryButton.addEventListener("click", () => {
+  try {
+    localStorage.removeItem(memoryStorageKey);
+  } catch (error) {
+    console.error("Could not clear conversation memory:", error);
+    memoryWarning = "Memory could not be cleared in this browser.";
+    statusText.textContent = memoryWarning;
+    return;
+  }
+
+  conversationHistory = [];
+  memoryWarning = "";
+  conversation.replaceChildren(initialConversationRow);
+  initialMessage.textContent = `Hi, I’m ${persona.name}. Nice to meet you. What would you like to ask me?`;
+  statusText.textContent = "Memory cleared";
+  scrollToLatest();
+});
 
 // Prevent the browser's normal form submission and use our JavaScript function.
 form.addEventListener("submit", (event) => {
@@ -194,6 +260,7 @@ input.addEventListener("keydown", (event) => {
 // The interface starts disabled because Persona data has not loaded yet.
 input.disabled = true;
 sendButton.disabled = true;
+clearMemoryButton.disabled = true;
 
 // Start loading Persona data as soon as this script runs.
 // If loading fails, show the error in the interface instead of crashing silently.

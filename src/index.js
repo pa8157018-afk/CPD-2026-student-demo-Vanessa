@@ -45,7 +45,7 @@ const __dirname = path.dirname(__filename);
 const publicDir = path.join(__dirname, "..", "public");
 
 // express.json() allows Express to read JSON request bodies such as
-// { "prompt": "What do you think about this product?" }.
+// { "prompt": "...", "history": [] }.
 app.use(express.json());
 
 // express.static() makes index.html, app.js, style.css, and images available
@@ -66,18 +66,37 @@ app.post("/api/chat", async (req, res) => {
   // Validate that req.body.prompt exists and is a string.
   // Optional chaining (?.) avoids an error if req.body is missing.
   const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+  const history = req.body?.history === undefined ? [] : req.body.history;
 
   if (!prompt) {
     return res.status(400).json({ error: "Prompt cannot be empty." });
   }
 
-  try {
-    // Run the Persona Agent using this one prompt as input.
-    // At this stage the demo is intentionally stateless: each request is
-    // independent and previous interview turns are not sent automatically.
-    const result = await run(ellaAgent, prompt);
+  if (
+    !Array.isArray(history) ||
+    history.some((turn) =>
+      !turn ||
+      typeof turn.prompt !== "string" ||
+      typeof turn.response !== "string"
+    )
+  ) {
+    return res.status(400).json({ error: "Conversation history must contain prompt and response text." });
+  }
 
-    // Send only the final text response back to the browser as JSON.
+  try {
+    // Include earlier turns saved by the browser in the Agent input.
+    const conversationInput = [
+      ...history.flatMap(({ prompt: previousPrompt, response }) => [
+        `Interviewer: ${previousPrompt}`,
+        `${persona.name}: ${response}`,
+      ]),
+      `Interviewer: ${prompt}`,
+    ].join("\n\n");
+    const result = await run(
+      ellaAgent,
+      `Use the conversation below as context and respond to the latest interviewer message in first person as ${persona.name}.\n\n${conversationInput}`,
+    );
+
     return res.json({ response: result.finalOutput });
   } catch (error) {
     // Log the detailed error on the server, but return a simple message to the UI.
